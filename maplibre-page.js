@@ -1,20 +1,48 @@
 import * as maplibregl from './vendor/maplibre-gl/maplibre-gl.mjs';
-import { tiles, attribution, shape, popup, records, showError } from './common.js';
+import { records, showError } from './common.js';
 
-const map = new maplibregl.Map({
-  container: 'map',
-  center: [-3.5, 54.5],
-  zoom: 5,
-  style: {
+export function createMap(items, useOpenFreeMap) {
+  items = items.filter(item => Number.isFinite(item.lat) && Number.isFinite(item.lon));
+  const rasterStyle = {
     version: 8,
-    sources: { osm: { type: 'raster', tiles: [tiles], tileSize: 256, attribution, maxzoom: 19 } },
+    sources: { osm: {
+      type: 'raster', tiles: ['https://tile.openstreetmap.org/{z}/{x}/{y}.png'], tileSize: 256,
+      attribution: '&copy; <a href="https://www.openstreetmap.org/copyright">OpenStreetMap</a> contributors',
+      maxzoom: 19
+    } },
     layers: [{ id: 'background', type: 'background', paint: { 'background-color': '#e6ebe7' } },
       { id: 'osm', type: 'raster', source: 'osm' }]
+  };
+  const map = new maplibregl.Map({
+    container: 'map',
+    center: [-3.5, 54.5],
+    zoom: 5,
+    attributionControl: false,
+    style: useOpenFreeMap ? 'https://tiles.openfreemap.org/styles/liberty' : rasterStyle
+  });
+  map.addControl(new maplibregl.AttributionControl({ compact: false }));
+  map.addControl(new maplibregl.NavigationControl(), 'top-right');
+  let followingLayout = true;
+  let observer;
+  function stopFollowingLayout() {
+    followingLayout = false;
+    observer?.disconnect();
   }
-});
-map.addControl(new maplibregl.NavigationControl(), 'top-right');
 
-Promise.all([records(), new Promise(resolve => map.once('load', resolve))]).then(([items]) => {
+  map.once('load', () => {
+  const shape = record => record.type === 'Activity' ? 'triangle' : record.status === 'Done' ? 'square' : 'circle';
+  function popup(record) {
+    const content = document.createElement('div');
+    const title = document.createElement('strong');
+    title.textContent = record.title;
+    const status = document.createElement('p');
+    status.textContent = record.status;
+    const link = document.createElement('a');
+    link.href = '#';
+    link.textContent = 'Open';
+    content.append(title, status, link);
+    return content;
+  }
   for (const [name, colour] of [['circle', '#2c7a4b'], ['square', '#777777'], ['triangle', '#a45b20']]) {
     const canvas = document.createElement('canvas');
     canvas.width = canvas.height = 32;
@@ -28,9 +56,9 @@ Promise.all([records(), new Promise(resolve => map.once('load', resolve))]).then
     else { ctx.moveTo(16, 3); ctx.lineTo(29, 28); ctx.lineTo(3, 28); ctx.closePath(); }
     ctx.fill();
     ctx.stroke();
-    map.addImage(name, ctx.getImageData(0, 0, 32, 32));
+    map.addImage(`yonder-${name}`, ctx.getImageData(0, 0, 32, 32));
   }
-  map.addSource('records', {
+  map.addSource('yonder-records', {
     type: 'geojson',
     data: { type: 'FeatureCollection', features: items.map(item => ({
       type: 'Feature', properties: { ...item, shape: shape(item) },
@@ -39,21 +67,21 @@ Promise.all([records(), new Promise(resolve => map.once('load', resolve))]).then
     cluster: true, clusterRadius: 50, clusterMaxZoom: 16
   });
   map.addLayer({
-    id: 'points', type: 'symbol', source: 'records', filter: ['!', ['has', 'point_count']],
-    layout: { 'icon-image': ['get', 'shape'], 'icon-size': 0.75, 'icon-allow-overlap': true }
+    id: 'yonder-points', type: 'symbol', source: 'yonder-records', filter: ['!', ['has', 'point_count']],
+    layout: { 'icon-image': ['concat', 'yonder-', ['get', 'shape']], 'icon-size': 0.75, 'icon-allow-overlap': true }
   });
-  map.on('click', 'points', event => {
+  map.on('click', 'yonder-points', event => {
     const feature = event.features[0];
     new maplibregl.Popup().setLngLat(feature.geometry.coordinates).setDOMContent(popup(feature.properties)).addTo(map);
   });
-  map.on('mouseenter', 'points', () => { map.getCanvas().style.cursor = 'pointer'; });
-  map.on('mouseleave', 'points', () => { map.getCanvas().style.cursor = ''; });
+  map.on('mouseenter', 'yonder-points', () => { map.getCanvas().style.cursor = 'pointer'; });
+  map.on('mouseleave', 'yonder-points', () => { map.getCanvas().style.cursor = ''; });
 
   const markers = new Map();
   function updateClusters() {
-    if (!map.isSourceLoaded('records')) return;
+    if (!map.isSourceLoaded('yonder-records')) return;
     const visible = new Set();
-    for (const feature of map.querySourceFeatures('records')) {
+    for (const feature of map.querySourceFeatures('yonder-records')) {
       if (!feature.properties.cluster) continue;
       const id = feature.properties.cluster_id;
       visible.add(id);
@@ -63,7 +91,8 @@ Promise.all([records(), new Promise(resolve => map.once('load', resolve))]).then
       button.textContent = feature.properties.point_count_abbreviated;
       button.setAttribute('aria-label', `${feature.properties.point_count} records; zoom in`);
       button.addEventListener('click', async () => {
-        const zoom = await map.getSource('records').getClusterExpansionZoom(id);
+        stopFollowingLayout();
+        const zoom = await map.getSource('yonder-records').getClusterExpansionZoom(id);
         map.easeTo({ center: feature.geometry.coordinates, zoom });
       });
       markers.set(id, new maplibregl.Marker({ element: button }).setLngLat(feature.geometry.coordinates).addTo(map));
@@ -72,12 +101,26 @@ Promise.all([records(), new Promise(resolve => map.once('load', resolve))]).then
       if (!visible.has(id)) { marker.remove(); markers.delete(id); }
     }
   }
-  map.on('data', event => { if (event.sourceId === 'records') updateClusters(); });
+  map.on('data', event => { if (event.sourceId === 'yonder-records') updateClusters(); });
   map.on('move', updateClusters);
   if (items.length) {
     const bounds = new maplibregl.LngLatBounds();
     items.forEach(item => bounds.extend([item.lon, item.lat]));
-    map.fitBounds(bounds, { padding: 25, maxZoom: 14, duration: 0 });
+    const fit = () => {
+      if (!followingLayout) return;
+      map.resize();
+      map.fitBounds(bounds, { padding: 48, maxZoom: 14, duration: 0 });
+    };
+    observer = new ResizeObserver(() => requestAnimationFrame(fit));
+    observer.observe(map.getContainer());
+    map.on('movestart', event => {
+      if (event.originalEvent) stopFollowingLayout();
+    });
+    fit();
   }
   updateClusters();
-}).catch(showError);
+  });
+  return map;
+}
+
+records().then(items => createMap(items, document.getElementById('map').dataset.basemap === 'openfreemap')).catch(showError);
