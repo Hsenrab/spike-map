@@ -1,0 +1,23 @@
+* { box-sizing: border-box; }
+body { margin: 0; color: #23332a; background: #f7f8f6; font: 16px/1.5 system-ui, sans-serif; }
+main { max-width: 70rem; margin: auto; padding: 1rem; }
+h1 { font-size: 1.5rem; margin: .25rem 0; }
+h2 { font-size: 1.15rem; }
+a { color: #225d3c; }
+#map { width: 100%; height: 55vh; min-height: 300px; max-height: 520px; background: #e6ebe7; }
+.legend { display: flex; flex-wrap: wrap; gap: .75rem; margin: .5rem 0; }
+.legend span { display: inline-flex; align-items: center; gap: .35rem; }
+.shape { display: inline-block; width: 18px; height: 18px; background: #2c7a4b; border: 2px solid white; box-shadow: 0 0 2px #333; }
+.circle { border-radius: 50%; }
+.square { background: #777; }
+.triangle { background: #a45b20; clip-path: polygon(50% 0, 100% 100%, 0 100%); }
+.marker-icon { background: transparent; border: 0; }
+.cluster-count { display: grid; place-items: center; width: 40px; height: 40px; border-radius: 50%; border: 3px solid white; color: white; background: #285d43; font-weight: bold; box-shadow: 0 0 3px #333; cursor: pointer; }
+.records { padding-left: 1.4rem; }
+.records li { padding: .2rem 0; }
+form { display: flex; flex-wrap: wrap; gap: .5rem; margin: 1rem 0; }
+input, button { font: inherit; padding: .45rem; }
+input { flex: 1 1 12rem; min-width: 0; }
+button { cursor: pointer; }
+#results button { text-align: left; }
+.error { color: #a12323; }

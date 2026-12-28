@@ -1,0 +1,28 @@
+<!doctype html>
+<html lang="en">
+<head>
+  <meta charset="utf-8">
+  <meta name="viewport" content="width=device-width, initial-scale=1">
+  <title>MapLibre map — Yonder spike</title>
+  <link rel="stylesheet" href="vendor/maplibre-gl/maplibre-gl.css">
+  <link rel="stylesheet" href="style.css">
+</head>
+<body>
+<main>
+  <a href="index.html">All demos</a>
+  <h1>MapLibre map</h1>
+  <div id="map" aria-label="Map of fictional records"></div>
+  <div class="legend" aria-label="Map legend">
+    <span><i class="shape circle"></i> Waypoint to do</span>
+    <span><i class="shape square"></i> Waypoint done</span>
+    <span><i class="shape triangle"></i> Activity</span>
+  </div>
+  <p id="message" role="status"></p>
+  <h2>Records with a location</h2>
+  <ul id="located" class="records"></ul>
+  <h2>No location</h2>
+  <ul id="unlocated" class="records"></ul>
+</main>
+<script type="module" src="maplibre-page.js"></script>
+</body>
+</html>
